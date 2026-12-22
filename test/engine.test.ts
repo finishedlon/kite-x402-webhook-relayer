@@ -3,6 +3,15 @@ import { X402WebhookRelayer } from "../src/core/engine";
 import { X402PaymentHandler } from "../src/x402/client";
 import { X402PaymentRequirement } from "../src/types";
 
+/**
+ * End-to-end smoke tests for the x402 webhook relayer.
+ *
+ * Covers three flows:
+ * 1. Creating a pending operation through `X402WebhookRelayer.processOperation`.
+ * 2. Generating and verifying an x402 payment receipt via `X402PaymentHandler`.
+ * 3. Processing an operation with a valid receipt and asserting the resulting
+ *    status and aggregate stats (`totalRecords`, `verifiedCount`).
+ */
 function runTests() {
   console.log("Running test suite for kite-x402-webhook-relayer...");
 
@@ -18,11 +27,13 @@ function runTests() {
   engine.initialize();
 
   // Test 1: Operation processing
+  // An unverified operation should start in PENDING with a generated `op_` id.
   const op = engine.processOperation({ action: "test_inference", query: "kite-protocol" });
   assert.strictEqual(op.status, "PENDING");
   assert.ok(op.id.startsWith("op_"));
 
   // Test 2: x402 receipt generation & verification
+  // The receipt must be bound to the configured payer address and pass verification.
   const handler = new X402PaymentHandler("test-key", config.accountAddress);
   const requirement: X402PaymentRequirement = {
     scheme: "x402",
@@ -40,6 +51,8 @@ function runTests() {
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
   // Test 3: Verified operation processing
+  // Supplying a valid receipt should transition the operation to VERIFIED and
+  // increment the verified count while keeping the total record count in sync.
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 
