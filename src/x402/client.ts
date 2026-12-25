@@ -1,6 +1,11 @@
 import crypto from "crypto";
 import { X402PaymentRequirement, X402Receipt } from "../types";
 
+function parseChallengeAttribute(part: string): [string, string] {
+  const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+  return [key, val];
+}
+
 export class X402PaymentHandler {
   private readonly privateKey: string;
   public readonly accountAddress: string;
@@ -22,7 +27,7 @@ export class X402PaymentHandler {
     };
 
     for (const part of parts) {
-      const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+      const [key, val] = parseChallengeAttribute(part);
       if (key === "payee") result.payee = val;
       if (key === "amount") result.amount = BigInt(val);
       if (key === "token") result.tokenAddress = val;
