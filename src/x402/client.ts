@@ -2,7 +2,9 @@ import crypto from "crypto";
 import { X402PaymentRequirement, X402Receipt } from "../types";
 
 function parseChallengeAttribute(part: string): [string, string] {
-  const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+  const [rawKey = "", rawVal = ""] = part.split("=");
+  const key = rawKey.trim();
+  const val = rawVal.trim().replace(/^"|"$/g, "");
   return [key, val];
 }
 
