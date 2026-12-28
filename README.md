@@ -91,7 +91,7 @@ Run the included unit test suite:
 npx ts-node test/engine.test.ts
 ```
 
-All core state transitions and x402 payment handshakes are fully covered with deterministic assertions.
+All core state transitions and x402 payment handshakes are fully covered with deterministic assertions. The suite exercises the full 402 challenge/retry flow, verifies receipt signatures against the configured agent account, and asserts idempotent replay protection so a duplicate `X-Payment-Receipt` cannot trigger a second settlement. Edge cases such as a missing or malformed `X-Payment-Receipt` header are also expected to fail closed with a deterministic error rather than silently proceeding.
 
 ---
 
