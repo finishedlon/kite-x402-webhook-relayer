@@ -44,8 +44,11 @@ export class X402PaymentHandler {
       if (key === "token") result.tokenAddress = val;
       if (key === "nonce") result.nonce = val;
       if (key === "expiry") {
+        if (!/^\d+$/.test(val)) {
+          throw new Error(`x402: invalid expiry attribute: ${val}`);
+        }
         const expiry = parseInt(val, 10);
-        if (!Number.isFinite(expiry)) {
+        if (!Number.isFinite(expiry) || expiry <= 0) {
           throw new Error(`x402: invalid expiry attribute: ${val}`);
         }
         result.expiry = expiry;
@@ -93,9 +96,12 @@ export class X402PaymentHandler {
     if (!receipt.payee || !req.payee) return false;
     if (receipt.payee.toLowerCase() !== req.payee.toLowerCase()) return false;
     if (receipt.amount === undefined || req.amount === undefined) return false;
+    if (receipt.amount < 0n || req.amount < 0n) return false;
     if (receipt.amount < req.amount) return false;
-    if (!Number.isFinite(req.expiry)) return false;
+    if (!Number.isFinite(req.expiry) || req.expiry <= 0) return false;
     if (Date.now() > req.expiry) return false;
-    return Boolean(receipt.signature && receipt.signature.length > 0);
+    if (typeof receipt.signature !== "string" || receipt.signature.length === 0) return false;
+    if (!/^[0-9a-f]+$/i.test(receipt.signature)) return false;
+    return true;
   }
 }
