@@ -18,7 +18,31 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Parse WWW-Authenticate header from HTTP 402 Payment Required response
+   * Parse a `WWW-Authenticate` header from an HTTP 402 Payment Required response
+   * into a normalized {@link X402PaymentRequirement}.
+   *
+   * The header is expected to be a comma-separated list of `key=value` pairs,
+   * where values may be optionally wrapped in double quotes, for example:
+   *
+   * ```
+   * x402 payee=0xabc..., amount=1000, token=0xdef..., nonce=n-1, expiry=1735689600000
+   * ```
+   *
+   * Recognized attributes:
+   * - `payee`  (required) recipient address
+   * - `amount` (required) base-unit integer amount, parsed as a `BigInt`
+   * - `token`  (optional) token contract address
+   * - `nonce`  (required) opaque replay-protection nonce
+   * - `expiry` (required) positive integer UNIX timestamp in milliseconds
+   *
+   * Defaults applied when not present in the header: `scheme: "x402"`,
+   * `chainId: 2368`, `network: "kite-testnet"`.
+   *
+   * @param headerValue Raw `WWW-Authenticate` header value.
+   * @returns The parsed payment requirement.
+   * @throws {Error} If the header is empty/non-string, an `amount` or `expiry`
+   *   attribute is not a valid non-negative integer, or a required attribute
+   *   (`payee`, `amount`, `nonce`, `expiry`) is missing.
    */
   public parseChallenge(headerValue: string): X402PaymentRequirement {
     if (typeof headerValue !== "string" || headerValue.trim().length === 0) {
@@ -63,7 +87,22 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Generates a signed cryptographic receipt satisfying the x402 challenge
+   * Generate a signed cryptographic receipt that satisfies an x402 challenge.
+   *
+   * A fresh receipt id (`rcpt_<24 hex chars>`) and millisecond timestamp are
+   * created, and an HMAC-SHA256 signature is computed over the colon-joined
+   * payload:
+   *
+   * ```
+   * <receiptId>:<payer>:<payee>:<amount>:<nonce>:<timestamp>
+   * ```
+   *
+   * using the handler's `privateKey` as the HMAC secret.
+   *
+   * @param req Requirement produced by {@link parseChallenge}.
+   * @returns The signed receipt to send back to the payee.
+   * @throws {Error} If `req` is missing `payee`/`nonce`, or if `amount` is
+   *   undefined or negative.
    */
   public generateReceipt(req: X402PaymentRequirement): X402Receipt {
     if (!req || !req.payee || !req.nonce) {
@@ -89,7 +128,22 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Verifies receipt authenticity on payee side
+   * Verify receipt authenticity and validity on the payee side.
+   *
+   * Performs structural and policy checks only: the receipt must be present,
+   * its `payee` must match the requirement's `payee` (case-insensitively), the
+   * receipt `amount` must be a non-negative `BigInt` that is at least the
+   * required `amount`, the requirement `expiry` must be a positive finite
+   * timestamp that has not yet passed, and the `signature` must be a non-empty
+   * hex string.
+   *
+   * Note: this method does not recompute the HMAC signature; callers that need
+   * full cryptographic verification should additionally re-derive the digest
+   * from the receipt fields and compare it against `receipt.signature`.
+   *
+   * @param receipt Receipt returned by the payer.
+   * @param req The original payment requirement.
+   * @returns `true` if the receipt passes all checks, otherwise `false`.
    */
   public verifyReceipt(receipt: X402Receipt, req: X402PaymentRequirement): boolean {
     if (!receipt || !req) return false;
