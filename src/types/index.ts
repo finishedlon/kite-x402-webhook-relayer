@@ -61,6 +61,14 @@ function isAddress(value: unknown): value is string {
   return isNonEmptyString(value) && ADDRESS_PATTERN.test(value);
 }
 
+function isValidBlockNumber(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 0
+  );
+}
+
 export function validateX402Requirement(
   requirement: unknown,
 ): ValidationResult {
@@ -134,10 +142,7 @@ export function isValidX402Receipt(receipt: unknown): receipt is X402Receipt {
     isNonEmptyString(r.signature) &&
     HEX_PATTERN.test(r.signature) &&
     isPositiveFiniteNumber(r.timestamp) &&
-    (r.blockNumber === undefined ||
-      (typeof r.blockNumber === "number" &&
-        Number.isInteger(r.blockNumber) &&
-        r.blockNumber >= 0))
+    (r.blockNumber === undefined || isValidBlockNumber(r.blockNumber))
   );
 }
 
