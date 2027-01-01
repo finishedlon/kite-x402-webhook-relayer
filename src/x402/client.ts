@@ -8,6 +8,35 @@ function parseChallengeAttribute(part: string): [string, string] {
   return [key, val];
 }
 
+function parseNonNegativeIntegerAttribute(name: string, val: string): bigint {
+  if (!/^\d+$/.test(val)) {
+    throw new Error(`x402: invalid ${name} attribute: ${val}`);
+  }
+  return BigInt(val);
+}
+
+function parsePositiveIntegerAttribute(name: string, val: string): number {
+  if (!/^\d+$/.test(val)) {
+    throw new Error(`x402: invalid ${name} attribute: ${val}`);
+  }
+  const parsed = parseInt(val, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(`x402: invalid ${name} attribute: ${val}`);
+  }
+  return parsed;
+}
+
+function hasRequiredAttributes(
+  result: Partial<X402PaymentRequirement>,
+): result is X402PaymentRequirement {
+  return Boolean(
+    result.payee &&
+      result.amount !== undefined &&
+      result.nonce &&
+      result.expiry !== undefined,
+  );
+}
+
 export class X402PaymentHandler {
   private readonly privateKey: string;
   public readonly accountAddress: string;
@@ -60,30 +89,20 @@ export class X402PaymentHandler {
       const [key, val] = parseChallengeAttribute(part);
       if (key === "payee") result.payee = val;
       if (key === "amount") {
-        if (!/^\d+$/.test(val)) {
-          throw new Error(`x402: invalid amount attribute: ${val}`);
-        }
-        result.amount = BigInt(val);
+        result.amount = parseNonNegativeIntegerAttribute("amount", val);
       }
       if (key === "token") result.tokenAddress = val;
       if (key === "nonce") result.nonce = val;
       if (key === "expiry") {
-        if (!/^\d+$/.test(val)) {
-          throw new Error(`x402: invalid expiry attribute: ${val}`);
-        }
-        const expiry = parseInt(val, 10);
-        if (!Number.isFinite(expiry) || expiry <= 0) {
-          throw new Error(`x402: invalid expiry attribute: ${val}`);
-        }
-        result.expiry = expiry;
+        result.expiry = parsePositiveIntegerAttribute("expiry", val);
       }
     }
 
-    if (!result.payee || result.amount === undefined || !result.nonce || result.expiry === undefined) {
+    if (!hasRequiredAttributes(result)) {
       throw new Error("x402: challenge missing required attributes");
     }
 
-    return result as X402PaymentRequirement;
+    return result;
   }
 
   /**
@@ -150,12 +169,4 @@ export class X402PaymentHandler {
     if (!receipt.payee || !req.payee) return false;
     if (receipt.payee.toLowerCase() !== req.payee.toLowerCase()) return false;
     if (receipt.amount === undefined || req.amount === undefined) return false;
-    if (receipt.amount < 0n || req.amount < 0n) return false;
-    if (receipt.amount < req.amount) return false;
-    if (!Number.isFinite(req.expiry) || req.expiry <= 0) return false;
-    if (Date.now() > req.expiry) return false;
-    if (typeof receipt.signature !== "string" || receipt.signature.length === 0) return false;
-    if (!/^[0-9a-f]+$/i.test(receipt.signature)) return false;
-    return true;
-  }
-}
+    if (receipt.amount < 0n || req.amount < 0n) retu
