@@ -69,6 +69,10 @@ function isValidBlockNumber(value: unknown): value is number {
   );
 }
 
+function isValidSignature(value: unknown): value is string {
+  return isNonEmptyString(value) && HEX_PATTERN.test(value);
+}
+
 export function validateX402Requirement(
   requirement: unknown,
 ): ValidationResult {
@@ -139,8 +143,7 @@ export function isValidX402Receipt(receipt: unknown): receipt is X402Receipt {
     isAddress(r.payee) &&
     typeof r.amount === "bigint" &&
     r.amount > 0n &&
-    isNonEmptyString(r.signature) &&
-    HEX_PATTERN.test(r.signature) &&
+    isValidSignature(r.signature) &&
     isPositiveFiniteNumber(r.timestamp) &&
     (r.blockNumber === undefined || isValidBlockNumber(r.blockNumber))
   );
